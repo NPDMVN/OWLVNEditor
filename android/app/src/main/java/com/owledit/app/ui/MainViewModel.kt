@@ -410,6 +410,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setNpcSkinEquip(npcKey: String, skinId: String) {
+        val sid = _ui.value.sessionId
+        if (sid <= 0L) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    rustCore.setNpcSkinEquip(sid, npcKey, skinId)
+                }
+                refreshSessionViews()
+                postToast(
+                    t(
+                        "Đã mở & trang bị skin NPC $skinId cho $npcKey",
+                        "Unlocked & equipped NPC skin $skinId for $npcKey",
+                    )
+                )
+            } catch (t: Throwable) {
+                postError(t("Lỗi trang bị skin NPC: ${t.message}", "Failed to equip NPC skin: ${t.message}"))
+            }
+        }
+    }
+
+    fun setCurrentMenuSkin(skinId: Int) {
+        val sid = _ui.value.sessionId
+        if (sid <= 0L) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    rustCore.setCurrentMenuSkin(sid, skinId)
+                }
+                refreshSessionViews()
+                postToast(
+                    t(
+                        "Đã mở & áp dụng giao diện phòng chờ #$skinId",
+                        "Unlocked & applied lobby theme #$skinId",
+                    )
+                )
+            } catch (t: Throwable) {
+                postError(t("Lỗi đặt giao diện sảnh: ${t.message}", "Failed to set lobby theme: ${t.message}"))
+            }
+        }
+    }
+
     fun setQuickResourceValue(containerKey: String, entryKey: String, value: Int) {
         val sid = _ui.value.sessionId
         if (sid <= 0L) return

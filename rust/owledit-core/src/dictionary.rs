@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::crypto::md5_key;
 use crate::unlockables::ACHIEVEMENT_IDS_ALL;
 
-/// All 45 playable heroes (`BodyName` enum values verified from GameLogic.dll v3.8.0).
+/// All 46 playable heroes (`BodyName` enum values verified from GameLogic.dll v3.9.0).
 pub const PLAYABLE_HEROES: &[(&str, i32, &str, &str)] = &[
     ("hero_quanhuying", 1, "Quan Huying", "Quyền Hổ Anh"),
     ("hero_seebee", 2, "Ginzo", "Ngân Tàng (Ginzo)"),
@@ -56,7 +56,7 @@ pub const PLAYABLE_HEROES: &[(&str, i32, &str, &str)] = &[
 ];
 
 /// All 10 EncryptValue scalar pairs in PlayerArchive (`<Key>` + `<Key>Key`),
-/// with verified safe maximum caps calibrated from `GameLogic.dll` v3.8.0.
+/// with verified safe maximum caps calibrated from `GameLogic.dll` v3.9.0.
 pub const ENCRYPT_INT_PAIRS: &[(&str, &str, i32, &str)] = &[
     ("SoulStoneCount", "Đá Hồn (Soul Stones)", 1_000_000, "currency"),
     ("BlueStoneCount", "Đá Lam (Sapphires)", 100_000, "currency"),
@@ -310,7 +310,7 @@ impl KeyDictionary {
             dict.register(key, cat);
         }
 
-        // All 45 heroes x 14 HeroArchive keys + UnlockMsgArchive + Guided/Showed
+        // All 46 heroes x 14 HeroArchive keys + UnlockMsgArchive + Guided/Showed
         for &(body, _, _, _) in PLAYABLE_HEROES {
             for suf in HERO_KEY_SUFFIXES {
                 dict.register(&format!("{body}{suf}"), "hero");
@@ -325,11 +325,8 @@ impl KeyDictionary {
             dict.register(&format!("CharacterESRSeedInfo@{body}"), "six_realms");
         }
 
-        // All 236 verified Achievement.AchievementID enum names (+ Licco forward-compat) x 5 PlayerPrefs fields
-        for &ach_name in ACHIEVEMENT_IDS_ALL
-            .iter()
-            .chain(["unlockHeroLicco", "maxLevelLicco"].iter())
-        {
+        // All 238 verified Achievement.AchievementID enum names x 5 PlayerPrefs fields
+        for &ach_name in ACHIEVEMENT_IDS_ALL {
             for field in [
                 "isComplete",
                 "hasReceiveAward",
@@ -340,6 +337,11 @@ impl KeyDictionary {
                 dict.register(&format!("pp_achievement_{ach_name}_{field}"), "achievement");
             }
         }
+
+        // Known Six Realms / Realmsoul / BattlePass v3.9.0 subkeys
+        dict.register("ESROrbUpgradeTicketCount", "six_realms");
+        dict.register("OrbRefineTicketCount", "six_realms");
+        dict.register("ESRIdentifyTicketCount", "six_realms");
 
         dict
     }

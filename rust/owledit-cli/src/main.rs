@@ -229,24 +229,53 @@ fn cmd_roundtrip_test(args: &[String]) -> Result<(), String> {
     let commit = session.commit_xml_verified().map_err(|e| e.to_string())?;
     let commit_ms = t1.elapsed().as_secs_f64() * 1000.0;
 
-    // 3. Re-open committed XML and verify values!
+    // 3. Re-open committed XML and verify values (v3.9.0 safe caps + 320 Orbs + 184+ Realmsouls + Hidden NPC Skins)!
     let reopened = OwlSession::open_xml_bytes(&commit.xml_bytes, OwlCodec::default(), None)
         .map_err(|e| e.to_string())?;
     let (soul, _, _) = reopened.get_encrypt_int_pair("SoulStoneCount");
     let (blue, _, _) = reopened.get_encrypt_int_pair("BlueStoneCount");
     let (red, _, _) = reopened.get_encrypt_int_pair("RedStoneCount");
-    if soul != 5_000_000 || blue != 500_000 || red != 500_000 {
+    if soul != 500_000 || blue != 50_000 || red != 50_000 {
         return Err(format!(
             "Reopened currency mismatch: soul={soul} blue={blue} red={red}"
         ));
     }
+    let reopened_dash = reopened.build_dashboard().map_err(|e| e.to_string())?;
+    let ov = &reopened_dash.unlock_overview;
+    if ov.six_cycle_orbs_count != 320 {
+        return Err(format!(
+            "Expected 320 Six Realms Orbs, got {}",
+            ov.six_cycle_orbs_count
+        ));
+    }
+    if ov.esr_balls_count < 184 {
+        return Err(format!(
+            "Expected >= 184 Lv.5 Realmsouls, got {}",
+            ov.esr_balls_count
+        ));
+    }
+    if ov.hidden_npc_skins_unlocked != 3 {
+        return Err(format!(
+            "Expected 3 hidden NPC skins unlocked, got {}",
+            ov.hidden_npc_skins_unlocked
+        ));
+    }
 
-    println!("=== ROUND-TRIP TEST PASSED ===");
-    println!("Open + decrypt 3,576 entries: {open_ms:.2} ms");
+    println!("=== ROUND-TRIP TEST PASSED (v3.9.0) ===");
+    println!("Open + decrypt entries: {open_ms:.2} ms");
     println!("NRBF containers round-tripped: {nrbf_ok}/{}", dash.containers.len());
     println!("Preset: {preset_msg}");
     println!("Diff entries: {} | Commit + self-verify: {commit_ms:.2} ms", diffs.len());
-    println!("Verified currencies after re-open: Soul={soul}, Blue={blue}, Red={red}");
+    println!(
+        "Verified v3.9.0: Soul={soul}, Blue={blue}, Red={red} | Orbs={}/320 | Realmsouls={} | Skins={}/{} | Pets={}/{} | HiddenNPC={}/3",
+        ov.six_cycle_orbs_count,
+        ov.esr_balls_count,
+        ov.hero_skins_unlocked,
+        ov.hero_skins_total,
+        ov.pets_unlocked,
+        ov.pets_total,
+        ov.hidden_npc_skins_unlocked
+    );
     println!("Final XML size: {} bytes | SHA-256: {}", commit.xml_bytes.len(), commit.sha256);
     Ok(())
 }

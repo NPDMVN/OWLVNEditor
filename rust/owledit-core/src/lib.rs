@@ -3,6 +3,7 @@ pub mod crypto;
 pub mod dictionary;
 pub mod error;
 pub mod nrbf;
+pub mod orbs_esr;
 pub mod sanitizer;
 pub mod session;
 pub mod ssaid;

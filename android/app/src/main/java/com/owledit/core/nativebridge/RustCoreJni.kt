@@ -111,6 +111,19 @@ object RustCoreJni {
     ): String
 
     @JvmStatic
+    external fun nativeSetNpcSkinEquip(
+        sessionId: Long,
+        npcKey: String,
+        skinId: String,
+    ): String
+
+    @JvmStatic
+    external fun nativeSetCurrentMenuSkin(
+        sessionId: Long,
+        skinId: Int,
+    ): String
+
+    @JvmStatic
     external fun nativeApplyPreset(
         sessionId: Long,
         presetId: String,

@@ -153,6 +153,16 @@ class RustCoreEngine {
         return decodeEnvelope(RustCoreJni.nativeSetRawEntry(sessionId, key, value, encrypt))
     }
 
+    fun setNpcSkinEquip(sessionId: Long, npcKey: String, skinId: String): Int {
+        ensureLoaded()
+        return decodeEnvelope(RustCoreJni.nativeSetNpcSkinEquip(sessionId, npcKey, skinId))
+    }
+
+    fun setCurrentMenuSkin(sessionId: Long, skinId: Int): Int {
+        ensureLoaded()
+        return decodeEnvelope(RustCoreJni.nativeSetCurrentMenuSkin(sessionId, skinId))
+    }
+
     fun applyPreset(
         sessionId: Long,
         presetId: String,

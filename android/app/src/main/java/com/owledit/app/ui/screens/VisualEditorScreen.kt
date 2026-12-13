@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +26,7 @@ import com.owledit.app.ui.theme.*
 import com.owledit.core.model.AsuraStatStatus
 import com.owledit.core.model.CurrencyStatus
 import com.owledit.core.model.HeroStatus
+import com.owledit.core.model.NpcEquipStatus
 import com.owledit.core.model.OwlCatalog
 import com.owledit.core.model.UnlockOverview
 
@@ -45,6 +47,8 @@ fun VisualEditorScreen(
     ) -> Unit,
     onSetAsuraStat: (Int, Int) -> Unit,
     onSetMenuSkin: (Int, Boolean) -> Unit,
+    onSetCurrentMenuSkin: (Int) -> Unit,
+    onSetNpcSkinEquip: (npcKey: String, skinId: String) -> Unit,
     onInspectContainer: (String) -> Unit,
     onSetQuickResource: (containerKey: String, entryKey: String, value: Int) -> Unit,
     onSetDifficultyUnlocked: (Int) -> Unit,
@@ -64,7 +68,7 @@ fun VisualEditorScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
         tr("Preset 1 Chạm", "Quick Presets"),
-        tr("Mở Khóa (v3.8)", "Unlockables"),
+        tr("Mở Khóa (v3.9)", "Unlockables (v3.9)"),
         tr("Tiền Tệ & Vé", "Currencies"),
         tr("Tướng (${dash.heroes.size})", "Heroes (${dash.heroes.size})"),
         tr("Tu La & Skin", "Asura & Skins"),
@@ -106,6 +110,8 @@ fun VisualEditorScreen(
                 state = state,
                 onSetAsuraStat = onSetAsuraStat,
                 onSetMenuSkin = onSetMenuSkin,
+                onSetCurrentMenuSkin = onSetCurrentMenuSkin,
+                onSetNpcSkinEquip = onSetNpcSkinEquip,
                 onApplyPreset = onApplyPreset,
                 onInspectContainer = onInspectContainer,
             )
@@ -127,28 +133,41 @@ private fun PresetsTab(
         item {
             SectionTitle(
                 title = tr(
-                    "Gói Chỉnh Nhanh An Toàn (${state.presets.quickPresets.size} Presets v3.8.0)",
-                    "Safe 1-Tap Presets (${state.presets.quickPresets.size} Presets v3.8.0)",
+                    "Gói Chỉnh Nhanh An Toàn (${state.presets.quickPresets.size} Presets v3.9.0)",
+                    "Safe 1-Tap Presets (${state.presets.quickPresets.size} Presets v3.9.0)",
                 ),
                 subtitle = tr(
-                    "Mọi tài nguyên được hiệu chỉnh đúng ngưỡng an toàn từ GameLogic.dll, tự đồng bộ khóa XOR & định dạng NRBF BinaryFormatter.",
-                    "Every resource is calibrated to natural GameLogic.dll safe caps, automatically syncing XOR anti-tamper keys & MS-NRBF BinaryFormatter.",
+                    "Hiệu chỉnh chuẩn từ GameLogic.dll v3.9.0: 320 Lục Đạo, 184+ Đạo Hồn Lv.5, Skin NPC Ẩn, 120 Skin Tướng, 35 Thú cưng & 238+ Thành tựu.",
+                    "Calibrated from GameLogic.dll v3.9.0: 320 Six Realms Orbs, 184+ Lv.5 Realmsouls, Hidden NPC Skins, 120 Hero Skins, 35 Pets & 238+ Achievements.",
                 ),
             )
         }
         items(state.presets.quickPresets, key = { it.id }) { preset ->
             val isBundle = preset.id == "full_safe_bundle"
+            val isNewFeature = preset.id in setOf(
+                "fill_320_six_cycle_orbs",
+                "fill_184_esr_balls",
+                "unlock_hidden_npc_skins",
+            )
             val displayTitle = if (isEn && preset.titleEn.isNotBlank()) preset.titleEn else preset.title
             val displayDesc = if (isEn && preset.descriptionEn.isNotBlank()) preset.descriptionEn else preset.description
             val displayBadge = if (isEn && preset.badgeEn.isNotBlank()) preset.badgeEn else preset.badge
 
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isBundle) OwlRubyContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
+                    containerColor = when {
+                        isBundle -> OwlRubyContainer.copy(alpha = 0.45f)
+                        isNewFeature -> OwlSoulGoldContainer.copy(alpha = 0.32f)
+                        else -> MaterialTheme.colorScheme.surface
+                    },
                 ),
                 border = BorderStroke(
-                    1.dp,
-                    if (isBundle) OwlRuby else MaterialTheme.colorScheme.outline,
+                    if (isBundle || isNewFeature) 1.5.dp else 1.dp,
+                    when {
+                        isBundle -> OwlRuby
+                        isNewFeature -> OwlSoulGold
+                        else -> MaterialTheme.colorScheme.outline
+                    },
                 ),
             ) {
                 Column(
@@ -223,16 +242,16 @@ private fun UnlockablesTab(
         listOf(
             UnlockCategoryRow(
                 id = "pets",
-                title = tr(isEn, "Thú Cưng & Tự Động Nhặt (Pet Paradise)", "Pets & Auto-Pick Units (Pet Paradise)"),
+                title = tr(isEn, "Thú Cưng & Tự Động Nhặt (Pet Paradise v3.9.0)", "Pets & Auto-Pick Units (Pet Paradise v3.9.0)"),
                 detail = tr(
                     isEn,
-                    "Gồm TinyAsura, bản Vàng, Thân thiện 100, Độ no 100 & 8 Tự động nhặt",
-                    "Includes TinyAsura, Gold variants, 100 Affinity/Satiety & 8 Auto-Pick units",
+                    "Đủ 35 Pet (có Cáo Vàng, Cáo Tuyết, Tuyết Nữ, TinyAsura, bản Vàng), Thân thiện/Độ no 100 & 8 Tự động nhặt",
+                    "All 35 Pets (incl. FoxYellow, FoxSnow, GirlSnow, TinyAsura & Gold variants), 100 Affinity/Satiety & 8 Auto-Pick",
                 ),
                 unlocked = overview.petsUnlocked,
                 total = overview.petsTotal,
                 presetId = "unlock_pets_garden",
-                presetLabel = tr(isEn, "Mở Full 32 Pet", "Unlock 32 Pets"),
+                presetLabel = tr(isEn, "Mở Full 35 Pet", "Unlock 35 Pets"),
                 containerKey = "petParadise",
             ),
             UnlockCategoryRow(
@@ -265,16 +284,16 @@ private fun UnlockablesTab(
             ),
             UnlockCategoryRow(
                 id = "hero_skins",
-                title = tr(isEn, "Skin Tướng v3.8.0 (HeroSkin)", "Hero Skins v3.8.0 (HeroSkin)"),
+                title = tr(isEn, "Skin Tướng v3.9.0 (HeroSkin)", "Hero Skins v3.9.0 (HeroSkin)"),
                 detail = tr(
                     isEn,
-                    "Toàn bộ 112 Skin Tướng (từ Quan Huying → Dolly/LionKnight/Yoiko)",
-                    "All 112 Hero Skins (from Quan Huying through Dolly / LionKnight / Yoiko)",
+                    "Toàn bộ 120 Skin Tướng (gồm 8 skin mới v3.9.0: Ginzo Nutcracker, Heyao Crystal, 6 skin Giáng Sinh)",
+                    "All 120 Hero Skins (incl. 8 new v3.9.0 skins: Ginzo Nutcracker, Heyao Crystal & 6 Christmas skins)",
                 ),
                 unlocked = overview.heroSkinsUnlocked,
                 total = overview.heroSkinsTotal,
                 presetId = "unlock_all_skins",
-                presetLabel = tr(isEn, "Mở 112 Skin", "Unlock 112 Skins"),
+                presetLabel = tr(isEn, "Mở 120 Skin", "Unlock 120 Skins"),
                 containerKey = "HeroSkin",
             ),
             UnlockCategoryRow(
@@ -282,28 +301,28 @@ private fun UnlockablesTab(
                 title = tr(isEn, "Sức Mạnh Skin Đặc Biệt (HeroSkinPower)", "Special Skin Powers (HeroSkinPower)"),
                 detail = tr(
                     isEn,
-                    "23 hiệu ứng Skin Power đặc biệt (Ruthven God, Uliana Rock, Youzi God...)",
-                    "23 special Skin Power effects (Ruthven God, Uliana Rock, Youzi God...)",
+                    "24 hiệu ứng Skin Power đặc biệt (mới v3.9.0: Ginzo Nutcracker, cùng Ruthven God, Uliana Rock, Youzi God...)",
+                    "24 special Skin Power effects (new v3.9.0: Ginzo Nutcracker, plus Ruthven God, Uliana Rock, Youzi God...)",
                 ),
                 unlocked = overview.heroSkinPowersUnlocked,
                 total = overview.heroSkinPowersTotal,
                 presetId = "unlock_all_skins",
-                presetLabel = tr(isEn, "Mở 23 Power", "Unlock 23 Powers"),
+                presetLabel = tr(isEn, "Mở 24 Power", "Unlock 24 Powers"),
                 containerKey = "HeroSkinPower",
             ),
             UnlockCategoryRow(
                 id = "npc_skins",
-                title = tr(isEn, "Skin NPC Phòng Chờ (NPCSkin)", "Lobby NPC Skins (NPCSkin)"),
+                title = tr(isEn, "Skin NPC Phòng Chờ & 3 Skin Ẩn (NPCSkin)", "Lobby & Hidden NPC Skins (NPCSkin)"),
                 detail = tr(
                     isEn,
-                    "28 trang phục cho 5 NPC (Zhao, Ken, Mary, Zhimei, Asura)",
-                    "28 outfits for all 5 lobby NPCs (Zhao, Ken, Mary, Zhimei, Asura)",
+                    "28 trang phục cho 5 NPC (gồm 3 Skin Ken ẨN: HYKB, 4399, MeiZu — bấm 1 chạm mở & trang bị ngay!)",
+                    "28 outfits for all 5 NPCs (incl. 3 HIDDEN Ken skins: HYKB, 4399, MeiZu — 1-tap unlock & equip!)",
                 ),
                 unlocked = overview.npcSkinsUnlocked,
                 total = overview.npcSkinsTotal,
-                presetId = "unlock_all_skins",
-                presetLabel = tr(isEn, "Mở 28 NPC", "Unlock 28 NPCs"),
-                containerKey = "NPCSkin",
+                presetId = "unlock_hidden_npc_skins",
+                presetLabel = tr(isEn, "Mở & Mặc NPC Ẩn", "Unlock & Equip Hidden"),
+                containerKey = "EXNpcSkinEquip",
             ),
             UnlockCategoryRow(
                 id = "statues",
@@ -335,7 +354,7 @@ private fun UnlockablesTab(
             ),
             UnlockCategoryRow(
                 id = "items",
-                title = tr(isEn, "Sổ Tay Vật Phẩm (Items v3.8.0)", "Item Catalog (Items v3.8.0)"),
+                title = tr(isEn, "Sổ Tay Vật Phẩm (Items v3.9.0)", "Item Catalog (Items v3.9.0)"),
                 detail = tr(
                     isEn,
                     "401 Vật phẩm (bao gồm các bản WithTrait & CurseSeed)",
@@ -424,14 +443,110 @@ private fun UnlockablesTab(
         item {
             SectionTitle(
                 title = tr(
-                    "Toàn Bộ Tài Nguyên Mở Khóa (OWL v3.8.0 — Mức An Toàn)",
-                    "All Unlockable Resources (OWL v3.8.0 — Safe Caps)",
+                    "Toàn Bộ Tài Nguyên Mở Khóa (OWL v3.9.0 — Mức An Toàn)",
+                    "All Unlockable Resources (OWL v3.9.0 — Safe Caps)",
                 ),
                 subtitle = tr(
-                    "Theo dõi trực tiếp tiến độ từng hạng mục, mở khóa toàn bộ Thành tựu hoặc chuẩn hóa tài nguyên về ngưỡng an toàn chuẩn.",
-                    "Track real-time unlock progress, unlock all 236+ Achievements, or normalize over-cap values down to natural safe caps.",
+                    "Theo dõi trực tiếp tiến độ 320 Lục Đạo, 184+ Đạo Hồn Lv.5, Skin NPC Ẩn, 238+ Thành tựu & chuẩn hóa về ngưỡng an toàn chuẩn.",
+                    "Track real-time progress for 320 Six Realms Orbs, 184+ Lv.5 Realmsouls, Hidden NPC Skins, 238+ Achievements & natural safe caps.",
                 ),
             )
+        }
+
+        // 320 Six Realms Orbs & 184+ Lv.5 Rainbow Realmsouls Highlight Card
+        item {
+            val orbsDone = overview.sixCycleOrbsCount >= overview.sixCycleOrbsMax
+            val esrDone = overview.esrBallsCount >= overview.esrBallsTarget
+            Card(
+                colors = CardDefaults.cardColors(containerColor = OwlSoulGoldContainer.copy(alpha = 0.25f)),
+                border = BorderStroke(
+                    1.5.dp,
+                    if (orbsDone && esrDone) OwlEmerald else OwlSoulGold,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = OwlSoulGold)
+                            Text(
+                                text = tr("320 Ngọc Lục Đạo & 184+ Đạo Hồn Lv.5", "320 Six Realms Orbs & 184+ Lv.5 Realmsouls"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StatusPill(
+                            text = tr("Lục Đạo: ${overview.sixCycleOrbsCount}/${overview.sixCycleOrbsMax}", "Orbs: ${overview.sixCycleOrbsCount}/${overview.sixCycleOrbsMax}"),
+                            containerColor = if (orbsDone) OwlEmeraldContainer else OwlSapphireContainer,
+                            contentColor = if (orbsDone) OwlEmerald else OwlSapphire,
+                        )
+                        StatusPill(
+                            text = tr("Đạo Hồn: ${overview.esrBallsCount}/${overview.esrBallsTarget}+", "Realmsouls: ${overview.esrBallsCount}/${overview.esrBallsTarget}+"),
+                            containerColor = if (esrDone) OwlEmeraldContainer else OwlRubyContainer,
+                            contentColor = if (esrDone) OwlEmerald else OwlRuby,
+                        )
+                    }
+                    Text(
+                        text = tr(
+                            "• 320 Ngọc Lục Đạo: đủ 7 Đạo (140 Nghiệp Đạo Đỏ + 180 viên 6 Đạo) đều Full 4 dòng phụ không trùng lặp.\n• 184+ Đạo Hồn Cầu Vồng Lv.5: đủ 46 tướng × 4 viên (5 dòng chuẩn phe Tu La/Naga/Thần Thoại), đồng bộ ID & giữ nguyên viên đang đeo/gắn sao.",
+                            "• 320 Six Realms Orbs: all 7 Realms (140 Karma + 180 across 6 Realms), unique 4-minor god rolls.\n• 184+ Lv.5 Rainbow Realmsouls: 46 heroes × 4 orbs (5 legal affixes per camp), synced ID counter & preserves equipped/marked orbs.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onApplyPreset("fill_320_six_cycle_orbs") },
+                        ) {
+                            Text(tr("Nạp 320 Lục Đạo", "Fill 320 Orbs"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onApplyPreset("fill_184_esr_balls") },
+                        ) {
+                            Text(tr("Nạp 184+ Đạo Hồn", "Fill 184+ Lv.5"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onInspectContainer("SixCycleOrbData") },
+                        ) {
+                            Text(tr("Soi Kho Lục Đạo", "Inspect Orbs"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onInspectContainer("ExclusiveSixRealmBallSave") },
+                        ) {
+                            Text(tr("Soi Kho Đạo Hồn", "Inspect Realmsouls"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
 
         // Safe-Cap Normalize Banner
@@ -470,7 +585,7 @@ private fun UnlockablesTab(
             }
         }
 
-        // Achievements Highlight Card (236+ Achievements)
+        // Achievements Highlight Card (238+ Achievements)
         item {
             val allAchDone = overview.achievementsCompleted >= overview.achievementsTotal && overview.achievementsTotal > 0
             Card(
@@ -498,7 +613,7 @@ private fun UnlockablesTab(
                         ) {
                             Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = OwlSoulGold)
                             Text(
-                                text = tr("Thành Tựu (Achievements)", "Achievements (236+)"),
+                                text = tr("Thành Tựu (Achievements)", "Achievements (238+)"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -644,11 +759,20 @@ private fun UnlockablesTab(
         }
         item {
             QuickNumberEditorCard(
-                title = tr("Vé Giám Định Realmsoul (ESRIdentifyTicketCount)", "Realmsoul Identify Tickets"),
+                title = tr("Vé Giám Định Đạo Hồn (ESRIdentifyTicketCount)", "Realmsoul Identify Tickets"),
                 subtitle = tr("Container GameData • Mức an toàn: 200", "Container GameData • Safe cap: 200"),
                 currentValue = overview.esrIdentifyTickets,
                 quickPreset = 200,
                 onApply = { onSetQuickResource("GameData", "ESRIdentifyTicketCount", it) },
+            )
+        }
+        item {
+            QuickNumberEditorCard(
+                title = tr("Đá Nâng Cấp Đạo Hồn Lv.5 (ESROrbUpgradeTicketCount)", "Realmsoul Upgrade Stones (Lv.5)"),
+                subtitle = tr("Container SixCycleOrb • Mức an toàn: 200 (có thể nhập cao hơn nếu cần nâng tay)", "Container SixCycleOrb • Safe cap: 200 (customizable for manual upgrades)"),
+                currentValue = overview.esrUpgradeTickets,
+                quickPreset = 200,
+                onApply = { onSetQuickResource("SixCycleOrb", "ESROrbUpgradeTicketCount", it) },
             )
         }
         item {
@@ -1132,6 +1256,8 @@ private fun AsuraAndSkinsTab(
     state: MainUiState,
     onSetAsuraStat: (Int, Int) -> Unit,
     onSetMenuSkin: (Int, Boolean) -> Unit,
+    onSetCurrentMenuSkin: (Int) -> Unit,
+    onSetNpcSkinEquip: (npcKey: String, skinId: String) -> Unit,
     onApplyPreset: (String) -> Unit,
     onInspectContainer: (String) -> Unit,
 ) {
@@ -1143,7 +1269,98 @@ private fun AsuraAndSkinsTab(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Hidden NPC Skins & Direct Equip Section (EXNpcSkinEquip)
         item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = OwlSoulGoldContainer.copy(alpha = 0.25f)),
+                border = BorderStroke(1.5.dp, OwlSoulGold),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr(
+                                    "Skin NPC Ẩn & Trang Bị Trực Tiếp (${dash.unlockOverview.hiddenNpcSkinsUnlocked}/${dash.unlockOverview.hiddenNpcSkinsTotal} Ẩn)",
+                                    "Hidden NPC Skins & Direct Equip (${dash.unlockOverview.hiddenNpcSkinsUnlocked}/${dash.unlockOverview.hiddenNpcSkinsTotal} Hidden)",
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = tr(
+                                    "3 skin độc quyền kênh CN của Ken (HYKB, 4399, MeiZu) bị ẩn khỏi menu bản Google Play. Bấm 1 chạm tại đây để mở & mặc trực tiếp trong phòng chờ!",
+                                    "3 CN-exclusive Ken skins (HYKB, 4399, MeiZu) are hidden from Google Play UI. Tap here to unlock & equip directly in the lobby!",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onApplyPreset("unlock_hidden_npc_skins") },
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("1 Chạm Mở Full 28 NPC & Mặc Skin Ken Ẩn", "1-Tap Unlock 28 NPC & Equip Hidden Ken"))
+                    }
+
+                    // Instant 1-tap quick switches for all 3 Hidden Ken Skins
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val currentKen = dash.npcEquips.firstOrNull { it.npcKey == "ken" }?.equippedSkin.orEmpty()
+                        listOf(
+                            Triple("npc_ken_hykb", "Ken HYKB [ẨN]", "Ken HYKB"),
+                            Triple("npc_ken_4399", "Ken 4399 [ẨN]", "Ken 4399"),
+                            Triple("npc_ken_meizu", "Ken MeiZu [ẨN]", "Ken MeiZu"),
+                        ).forEach { (sid, lvi, len) ->
+                            val selected = currentKen == sid
+                            FilterChip(
+                                modifier = Modifier.weight(1f),
+                                selected = selected,
+                                onClick = { onSetNpcSkinEquip("ken", sid) },
+                                label = {
+                                    Text(
+                                        text = if (isEn) len else lvi,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                                leadingIcon = if (selected) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        items(dash.npcEquips, key = { "npc_${it.npcKey}" }) { npc ->
+            NpcSkinEquipCard(
+                npc = npc,
+                isEn = isEn,
+                onEquip = { skinId -> onSetNpcSkinEquip(npc.npcKey, skinId) },
+            )
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1213,10 +1430,26 @@ private fun AsuraAndSkinsTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
-                        checked = skin.unlocked,
-                        onCheckedChange = { onSetMenuSkin(skin.id, it) },
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val isCurrent = dash.flags["CurrentMenuSkin"] == skin.code
+                        FilledTonalButton(
+                            onClick = { onSetCurrentMenuSkin(skin.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier.height(30.dp),
+                        ) {
+                            Text(
+                                text = if (isCurrent) tr("Đang dùng", "Active") else tr("Dùng", "Use"),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        Switch(
+                            checked = skin.unlocked,
+                            onCheckedChange = { onSetMenuSkin(skin.id, it) },
+                        )
+                    }
                 }
             }
         }
@@ -1275,6 +1508,73 @@ private fun AsuraAndSkinsTab(
                         text = tr("${c.entryCount} mục", "${c.entryCount} items"),
                         containerColor = OwlSapphireContainer,
                         contentColor = OwlSapphire,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NpcSkinEquipCard(
+    npc: NpcEquipStatus,
+    isEn: Boolean,
+    onEquip: (String) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isEn) npc.labelEn else npc.labelVi,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusPill(
+                    text = npc.equippedSkin,
+                    containerColor = OwlSapphireContainer,
+                    contentColor = OwlSapphire,
+                )
+            }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(npc.skins, key = { it.skinId }) { opt ->
+                    val isEquipped = npc.equippedSkin == opt.skinId
+                    FilterChip(
+                        selected = isEquipped,
+                        onClick = { onEquip(opt.skinId) },
+                        label = {
+                            Text(
+                                text = if (isEn) opt.labelEn else opt.labelVi,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    isEquipped -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    opt.isHidden -> OwlSoulGold
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        leadingIcon = if (isEquipped) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        } else if (opt.isHidden) {
+                            { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = OwlSoulGold, modifier = Modifier.size(14.dp)) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }

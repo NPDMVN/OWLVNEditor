@@ -1,5 +1,5 @@
 //! Complete verified unlockable ID catalogs extracted directly from
-//! Otherworld Legends v3.8.0 (`GameLogic.dll` enums & real save verification).
+//! Otherworld Legends v3.9.0 (`GameLogic.dll` enums, Excel configs & real save verification).
 
 pub const HERO_SKINS_ALL: &[&str] = &[
     "hero_quanhuying_bartender",
@@ -114,6 +114,15 @@ pub const HERO_SKINS_ALL: &[&str] = &[
     "hero_lionKnight_blacksteel",
     "hero_yoiko_ninja",
     "hero_dolly_miao",
+    // v3.9.0 additions (+8 Hero Skins -> 120 total)
+    "hero_seebee_nutcracker",
+    "hero_heyao_crystal",
+    "hero_hayfa_christmas",
+    "hero_aimi_christmas",
+    "hero_uliana_christmas",
+    "hero_annice_christmas",
+    "hero_adira_christmas",
+    "hero_bunny_christmas",
 ];
 
 pub const HERO_SKIN_POWERS_ALL: &[&str] = &[
@@ -140,6 +149,8 @@ pub const HERO_SKIN_POWERS_ALL: &[&str] = &[
     "hero_penhaligon_musketeer",
     "hero_quanhuying_cat",
     "hero_clara_sailor",
+    // v3.9.0 addition (+1 SkinPower -> 24 total)
+    "hero_seebee_nutcracker",
 ];
 
 pub const NPC_SKINS_ALL: &[&str] = &[
@@ -171,6 +182,60 @@ pub const NPC_SKINS_ALL: &[&str] = &[
     "npc_asura_spring",
     "npc_asura_spring2023",
     "npc_asura_master",
+];
+
+/// Hidden CN-platform-exclusive NPC skins filtered out of the Google Play UI (`Unlock == 4`),
+/// which can be unlocked & directly equipped via `EXNpcSkinEquip`.
+pub const HIDDEN_NPC_SKINS: &[&str] = &[
+    "npc_ken_meizu",
+    "npc_ken_4399",
+    "npc_ken_hykb",
+];
+
+/// All 5 lobby NPCs (`NPCName` enum) with bilingual labels.
+pub const NPC_ROSTER: &[(&str, &str, &str)] = &[
+    ("ken", "Ken (Kỹ Năng Phụ)", "Ken (Secondary Skill)"),
+    ("zhao", "Zhao (Võ Sư)", "Zhao (Main Skill)"),
+    ("mari", "Mary (Quầy Bar)", "Mary (Bartender)"),
+    ("zhimei", "Zhimei (Thương Gia)", "Zhimei (Shopkeeper)"),
+    ("asura", "Tu La (Asura)", "Asura (Power of Asura)"),
+];
+
+/// Complete metadata for all 28 NPC skins: `(skin_id, npc_key, label_vi, label_en, is_hidden)`.
+pub const NPC_SKINS_META: &[(&str, &str, &str, &str, bool)] = &[
+    // Ken (8 skins — including 3 hidden platform-exclusive skins!)
+    ("npc_ken", "ken", "Mặc định", "Default", false),
+    ("npc_ken_hykb", "ken", "Ken Hảo Du Khoái Bạo [ẨN]", "Ken GamePop / HYKB [HIDDEN]", true),
+    ("npc_ken_4399", "ken", "Ken 4399 [ẨN]", "Ken 4399 [HIDDEN]", true),
+    ("npc_ken_meizu", "ken", "Ken MeiZu [ẨN]", "Ken MeiZu [HIDDEN]", true),
+    ("npc_ken_asura", "ken", "Ken Tu La", "Ken Asura", false),
+    ("npc_ken_christmas", "ken", "Ken Giáng Sinh", "Ken Christmas", false),
+    ("npc_ken_spring", "ken", "Ken Tết", "Ken Spring", false),
+    ("npc_ken_spring2023", "ken", "Ken Tết 2023", "Ken Spring 2023", false),
+    // Zhao (5 skins)
+    ("npc_zhao", "zhao", "Mặc định", "Default", false),
+    ("npc_zhao_zombie", "zhao", "Zhao Cương Thi", "Zhao Zombie", false),
+    ("npc_zhao_christmas", "zhao", "Zhao Giáng Sinh", "Zhao Christmas", false),
+    ("npc_zhao_spring", "zhao", "Zhao Tết", "Zhao Spring", false),
+    ("npc_zhao_spring2023", "zhao", "Zhao Tết 2023", "Zhao Spring 2023", false),
+    // Mary (6 skins)
+    ("npc_mari", "mari", "Mặc định", "Default", false),
+    ("npc_mari_angel", "mari", "Mary Thiên Thần", "Mary Angel", false),
+    ("npc_mari_christmas", "mari", "Mary Giáng Sinh", "Mary Christmas", false),
+    ("npc_mari_spring", "mari", "Mary Tết", "Mary Spring", false),
+    ("npc_mari_spring2023", "mari", "Mary Tết 2023", "Mary Spring 2023", false),
+    ("npc_mari_spring2024", "mari", "Mary Tết 2024", "Mary Spring 2024", false),
+    // Zhimei (4 skins)
+    ("npc_zhimei", "zhimei", "Mặc định", "Default", false),
+    ("npc_zhimei_bare", "zhimei", "Zhimei Gấu Trúc", "Zhimei Bear", false),
+    ("npc_zhimei_christmas", "zhimei", "Zhimei Giáng Sinh", "Zhimei Christmas", false),
+    ("npc_zhimei_spring2023", "zhimei", "Zhimei Tết 2023", "Zhimei Spring 2023", false),
+    // Asura (5 skins)
+    ("npc_asura", "asura", "Mặc định", "Default", false),
+    ("npc_asura_master", "asura", "Tu La Sư Phụ", "Asura Master", false),
+    ("npc_asura_christmas", "asura", "Tu La Giáng Sinh", "Asura Christmas", false),
+    ("npc_asura_spring", "asura", "Tu La Tết", "Asura Spring", false),
+    ("npc_asura_spring2023", "asura", "Tu La Tết 2023", "Asura Spring 2023", false),
 ];
 
 pub const PETS_ALL: &[&str] = &[
@@ -206,6 +271,10 @@ pub const PETS_ALL: &[&str] = &[
     "TinyCentaur",
     "FatBee",
     "TinyAsura",
+    // v3.9.0 additions (+3 Pets -> 35 total)
+    "FoxYellow",
+    "FoxSnow",
+    "GirlSnow",
 ];
 
 pub const AUTO_PICK_UNITS_ALL: &[&str] = &[
@@ -1072,7 +1141,7 @@ pub const BAR_DRINKS_ALL: &[&str] = &[
 /// All 49 Bar Material IDs (100..=148) verified from EXBarmaterials.
 pub const BAR_MATERIAL_IDS: std::ops::RangeInclusive<i32> = 100..=148;
 
-/// All 236 verified Achievement.AchievementID enum names (excluding Empty=97), extracted from GameLogic.dll v3.8.0.
+/// All 238 verified Achievement.AchievementID enum names (excluding Empty=97), extracted from GameLogic.dll v3.9.0.
 pub const ACHIEVEMENT_IDS_ALL: &[&str] = &[
     "levelUp0",
     "levelUp1",
@@ -1310,4 +1379,7 @@ pub const ACHIEVEMENT_IDS_ALL: &[&str] = &[
     "maxLevelSelenis",
     "unlockHeroKilulu",
     "maxLevelKilulu",
+    // v3.9.0 additions (+2 Achievements -> 238 total)
+    "unlockHeroLicco",
+    "maxLevelLicco",
 ];

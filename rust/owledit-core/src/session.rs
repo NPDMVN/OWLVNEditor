@@ -13,13 +13,17 @@ use crate::dictionary::{
 };
 use crate::error::{OwlError, OwlResult};
 use crate::nrbf::{NrbfDict, NrbfDictKind};
+use crate::orbs_esr::{
+    fill_184_esr_balls, fill_six_cycle_orbs, MAX_SIX_CYCLE_ORBS, TARGET_ESR_BALLS_PER_HERO,
+};
 use crate::sanitizer::{find_account_info, AccountInfo};
 use crate::unlockables::{
     ACHIEVEMENT_IDS_ALL, ALBUMS_ALL, AUTO_PICK_UNITS_ALL, BAR_DRINKS_ALL, BAR_MATERIAL_IDS,
     BUILD_CAT_PROJECTS_ALL, CE_AFFIXES_ALL, FLOOR_SKIN_PIECES_ALL, HERO_SKINS_ALL,
-    HERO_SKIN_POWERS_ALL, ITEMS_ALL, ITEM_PACKS_ALL, NAGA_POWERS_ALL, NPC_SKINS_ALL, PETS_ALL,
-    SHARED_SKILLS_ALL, SHARED_SKILL_MATERIALS_ALL, SIX_CYCLE_POWERS_ALL, STATUES_ALL,
-    STORY_CHAPTERS_ALL, TRAVEL_UNLOCKS_ALL,
+    HERO_SKIN_POWERS_ALL, HIDDEN_NPC_SKINS, ITEMS_ALL, ITEM_PACKS_ALL, NAGA_POWERS_ALL,
+    NPC_ROSTER, NPC_SKINS_ALL, NPC_SKINS_META, PETS_ALL, SHARED_SKILLS_ALL,
+    SHARED_SKILL_MATERIALS_ALL, SIX_CYCLE_POWERS_ALL, STATUES_ALL, STORY_CHAPTERS_ALL,
+    TRAVEL_UNLOCKS_ALL,
 };
 use crate::xml_prefs::{PlayerPrefsDoc, PrefValueType};
 
@@ -49,6 +53,24 @@ pub struct MenuSkinStatus {
     pub code: String,
     pub label: String,
     pub unlocked: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NpcSkinOptionStatus {
+    pub skin_id: String,
+    pub label_vi: String,
+    pub label_en: String,
+    pub is_hidden: bool,
+    pub unlocked: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NpcEquipStatus {
+    pub npc_key: String,
+    pub label_vi: String,
+    pub label_en: String,
+    pub equipped_skin: String,
+    pub skins: Vec<NpcSkinOptionStatus>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -117,6 +139,13 @@ pub struct UnlockOverview {
     pub skin_common_pieces: i32,
     pub orb_refine_tickets: i32,
     pub esr_identify_tickets: i32,
+    pub esr_upgrade_tickets: i32,
+    pub six_cycle_orbs_count: usize,
+    pub six_cycle_orbs_max: usize,
+    pub esr_balls_count: usize,
+    pub esr_balls_target: usize,
+    pub hidden_npc_skins_unlocked: usize,
+    pub hidden_npc_skins_total: usize,
     pub pet_food_count: i32,
     pub pet_toy_count: i32,
     pub moye_token_count: i32,
@@ -142,6 +171,7 @@ pub struct DashboardSummary {
     pub currencies: Vec<CurrencyStatus>,
     pub asura_stats: Vec<AsuraStatStatus>,
     pub menu_skins: Vec<MenuSkinStatus>,
+    pub npc_equips: Vec<NpcEquipStatus>,
     pub heroes: Vec<HeroStatus>,
     pub containers: Vec<ContainerSummary>,
     pub flags: BTreeMap<String, String>,
@@ -536,7 +566,54 @@ impl OwlSession {
         Ok(())
     }
 
-    /// Applies a 1-tap safe preset (parity with npdmVNEditor Quick Presets + full OWL v3.8.0 unlockables).
+    /// Unlocks an NPC skin in `NPCSkin` and equips it directly inside `EXNpcSkinEquip`
+    /// (works for all 28 skins including the 3 hidden CN-platform Ken skins).
+    pub fn set_npc_skin_equip(&mut self, npc_key: &str, skin_id: &str) -> OwlResult<()> {
+        let valid_npc = NPC_ROSTER.iter().any(|(k, _, _)| *k == npc_key);
+        if !valid_npc {
+            return Err(OwlError::Validation(format!("Unknown NPC key '{npc_key}'")));
+        }
+        let valid_skin = NPC_SKINS_META
+            .iter()
+            .any(|(sid, nk, _, _, _)| *sid == skin_id && *nk == npc_key);
+        if !valid_skin {
+            return Err(OwlError::Validation(format!(
+                "Skin '{skin_id}' does not belong to NPC '{npc_key}'"
+            )));
+        }
+        self.patch_nrbf_entry(
+            "NPCSkin",
+            skin_id,
+            "1",
+            Some(NrbfDictKind::StringEncryptValue),
+        )?;
+        self.patch_nrbf_entry(
+            "EXNpcSkinEquip",
+            npc_key,
+            skin_id,
+            Some(NrbfDictKind::StringString),
+        )?;
+        Ok(())
+    }
+
+    /// Unlocks a lobby menu skin in `MenuSkinUnlock` and sets it active via `CurrentMenuSkin`.
+    pub fn set_current_menu_skin(&mut self, skin_id: i32) -> OwlResult<()> {
+        let Some((_, code, _)) = MENU_SKIN_TYPES.iter().find(|(id, _, _)| *id == skin_id) else {
+            return Err(OwlError::Validation(format!("Unknown MenuSkinType id {skin_id}")));
+        };
+        self.patch_nrbf_entry(
+            "MenuSkinUnlock",
+            &skin_id.to_string(),
+            "1",
+            Some(NrbfDictKind::EnumEncryptValue {
+                key_enum: "MenuSkinType".to_string(),
+            }),
+        )?;
+        self.set_encrypted_plain("CurrentMenuSkin", code)?;
+        Ok(())
+    }
+
+    /// Applies a 1-tap safe preset (full OWL v3.9.0 unlockables, 320 Six Realms Orbs, 184+ Lv.5 Realmsouls & Hidden NPC Skins).
     pub fn apply_preset(
         &mut self,
         preset_id: &str,
@@ -558,10 +635,13 @@ impl OwlSession {
                     "200",
                     Some(NrbfDictKind::StringEncryptValue),
                 );
-                let _ = self.patch_nrbf_entry(
+                let _ = self.batch_patch_nrbf(
                     "SixCycleOrb",
-                    "OrbRefineTicketCount",
-                    "200",
+                    &[
+                        ("OrbRefineTicketCount".into(), "200".into()),
+                        ("ESROrbUpgradeTicketCount".into(), "200".into()),
+                    ],
+                    true,
                     Some(NrbfDictKind::StringEncryptValue),
                 );
                 let _ = self.batch_patch_nrbf(
@@ -579,7 +659,7 @@ impl OwlSession {
                     "300",
                     Some(NrbfDictKind::StringEncryptValue),
                 );
-                Ok("Đã nạp Tiền tệ, Vé & Mảnh ở Mức An Toàn Chuẩn (500k Đá Hồn, 50k Đá Lam/Đỏ, 200 Vé, 500 Mảnh)".into())
+                Ok("Đã nạp Tiền tệ, Vé & Mảnh ở Mức An Toàn Chuẩn (500k Đá Hồn, 50k Đá Lam/Đỏ, 200 Vé Tẩy/Giám Định/Nâng Đạo Hồn, 500 Mảnh)".into())
             }
             "unlock_all_heroes" => {
                 let mut cnt = 0usize;
@@ -762,13 +842,16 @@ impl OwlSession {
                     Some(NrbfDictKind::StringEncryptValue),
                 );
 
-                // 4. Max difficulty (Real Mirage / Pandemonium 14) + safe Orb tickets (200)
+                // 4. Max difficulty (Real Mirage / Pandemonium 14) + safe Orb/Realmsoul tickets (200)
                 self.set_encrypted_plain("difficultLevel", "14")?;
                 self.set_encrypted_plain("difficultLevelUnlockLevel", "14")?;
-                let _ = self.patch_nrbf_entry(
+                let _ = self.batch_patch_nrbf(
                     "SixCycleOrb",
-                    "OrbRefineTicketCount",
-                    "200",
+                    &[
+                        ("OrbRefineTicketCount".into(), "200".into()),
+                        ("ESROrbUpgradeTicketCount".into(), "200".into()),
+                    ],
+                    true,
                     Some(NrbfDictKind::StringEncryptValue),
                 );
                 let _ = self.patch_nrbf_entry(
@@ -785,7 +868,7 @@ impl OwlSession {
                 );
 
                 Ok(format!(
-                    "Đã nâng Max 40 nhánh Thần Lực Naga (+{naga_changed}), mở 37 Sức mạnh Lục Đạo (+{six_changed}), Chế độ Hỗn Độn, Imba, Độ khó Lv.14 & 200 Vé Lục Đạo"
+                    "Đã nâng Max 40 nhánh Thần Lực Naga (+{naga_changed}), mở 37 Sức mạnh Lục Đạo (+{six_changed}), Chế độ Hỗn Độn, Imba, Độ khó Lv.14 & 200 Vé Lục Đạo/Đạo Hồn"
                 ))
             }
             "unlock_pets_garden" => {
@@ -823,7 +906,7 @@ impl OwlSession {
                 self.set_encrypt_int_pair("Fertilizer", 200)?;
 
                 Ok(format!(
-                    "Đã mở Full 32 Thú cưng (Thân thiện/No 100 + Tự động nhặt + 300 Thức ăn/Đồ chơi, +{pet_changed}) & 9 Ô Vườn (+{garden_changed})"
+                    "Đã mở Full 35 Thú cưng v3.9.0 (gồm Cáo Vàng/Cáo Tuyết/Tuyết Nữ + Tự động nhặt + 300 Thức ăn/Đồ chơi, +{pet_changed}) & 9 Ô Vườn (+{garden_changed})"
                 ))
             }
             "unlock_battlepass_lobby" => {
@@ -1194,6 +1277,45 @@ impl OwlSession {
                     "Đã mở 401 Vật phẩm (+{items_changed}), Quái (+{mon_changed}), Vũ khí (+{weap_changed}), 14 Kỹ năng chung (+{shared_changed}), 42 Đĩa nhạc (+{album_changed}), 122 Tượng (+{statue_changed}) & 22 Phụ tố (+{affix_changed})"
                 ))
             }
+            "fill_320_six_cycle_orbs" => {
+                let (added, total) = fill_six_cycle_orbs(self, false)?;
+                Ok(format!(
+                    "Đã nạp đủ {total}/320 Ngọc Lục Đạo 4 dòng tối ưu (+{added} viên mới, đủ 7 Đạo & Nghiệp Đạo Đỏ, bảo toàn viên đang đeo/đã đánh dấu sao)"
+                ))
+            }
+            "replace_320_six_cycle_orbs" => {
+                let (added, total) = fill_six_cycle_orbs(self, true)?;
+                Ok(format!(
+                    "Đã làm mới trọn bộ {total}/320 Ngọc Lục Đạo 4 dòng (+{added} viên tối ưu mới, giữ lại các viên đã đánh dấu sao/đang đeo)"
+                ))
+            }
+            "fill_184_esr_balls" => {
+                let (added, total) = fill_184_esr_balls(self)?;
+                Ok(format!(
+                    "Đã nạp {total} Đạo Hồn Cầu Vồng Lv.5 (+{added} viên mới cho đủ 46 tướng × 4 viên, đồng bộ ID & bảo toàn viên đang đeo/gắn sao)"
+                ))
+            }
+            "unlock_hidden_npc_skins" => {
+                let npc_updates: Vec<(String, String)> = NPC_SKINS_ALL
+                    .iter()
+                    .map(|s| ((*s).to_string(), "1".to_string()))
+                    .collect();
+                let npc_changed = self.batch_patch_nrbf(
+                    "NPCSkin",
+                    &npc_updates,
+                    true,
+                    Some(NrbfDictKind::StringEncryptValue),
+                )?;
+                // 1-tap equip hidden Ken skin (npc_ken_hykb) + special skins for the other 4 NPCs
+                self.set_npc_skin_equip("ken", "npc_ken_hykb")?;
+                self.set_npc_skin_equip("zhao", "npc_zhao_zombie")?;
+                self.set_npc_skin_equip("mari", "npc_mari_angel")?;
+                self.set_npc_skin_equip("zhimei", "npc_zhimei_bare")?;
+                self.set_npc_skin_equip("asura", "npc_asura_master")?;
+                Ok(format!(
+                    "Đã mở đủ 28 Skin NPC (+{npc_changed}, gồm 3 Skin Ken ẨN) & trang bị 1 chạm Skin Ẩn Ken GamePop (HYKB) + 4 Skin NPC đặc biệt!"
+                ))
+            }
             "unlock_all_achievements" => self.unlock_all_achievements(false),
             "unlock_all_achievements_claimed" => self.unlock_all_achievements(true),
             "normalize_safe_caps" => self.normalize_safe_caps(),
@@ -1201,15 +1323,20 @@ impl OwlSession {
                 self.apply_preset("safe_currencies", extra_skins, extra_items)?;
                 self.apply_preset("unlock_all_heroes", extra_skins, extra_items)?;
                 self.apply_preset("unlock_all_skins", extra_skins, extra_items)?;
+                self.apply_preset("unlock_hidden_npc_skins", extra_skins, extra_items)?;
                 self.apply_preset("max_asura", extra_skins, extra_items)?;
                 self.apply_preset("max_naga_six_realms", extra_skins, extra_items)?;
                 self.apply_preset("unlock_pets_garden", extra_skins, extra_items)?;
                 self.apply_preset("unlock_battlepass_lobby", extra_skins, extra_items)?;
                 self.apply_preset("max_materials_pets", extra_skins, extra_items)?;
                 self.apply_preset("unlock_all_items_bestiary", extra_skins, extra_items)?;
+                let (_, orb_total) = fill_six_cycle_orbs(self, false)?;
+                let (_, esr_total) = fill_184_esr_balls(self)?;
                 self.unlock_all_achievements(false)?;
                 self.normalize_safe_caps()?;
-                Ok("Đã áp dụng trọn bộ Full Safe Bundle v3.8.0 (10 nhóm tài nguyên An Toàn + Mở tất cả Thành tựu)!".into())
+                Ok(format!(
+                    "Đã áp dụng trọn bộ Full Safe Bundle v3.9.0 (120 Skin, 35 Pet, 238+ Thành tựu, {orb_total}/320 Lục Đạo, {esr_total} Đạo Hồn Lv.5 & Skin NPC Ẩn)!"
+                ))
             }
             other => Err(OwlError::Validation(format!("Unknown preset_id '{other}'"))),
         }
@@ -1322,7 +1449,7 @@ impl OwlSession {
     }
 
     /// Audits every resource in the save and clamps any over-cap / abnormal values down to verified
-    /// safe caps derived from `GameLogic.dll` v3.8.0 (e.g. AchievementRoomLevel<=7, Bank<=200,
+    /// safe caps derived from `GameLogic.dll` v3.9.0 (e.g. AchievementRoomLevel<=7, Bank<=200,
     /// SoulStone<=500k, Blue/Red<=50k, AsuraMax<=12k & sum(invest)<=Max, HeroLevel<=15, etc.).
     pub fn normalize_safe_caps(&mut self) -> OwlResult<String> {
         let mut clamped = 0usize;
@@ -1410,6 +1537,7 @@ impl OwlSession {
         clamp_nrbf_key("Bank", "savedCoinCount", 200);
         clamp_nrbf_key("AdventureLevel", "AdventureLevelLevelArchiveKey", 30);
         clamp_nrbf_key("SixCycleOrb", "OrbRefineTicketCount", 200);
+        clamp_nrbf_key("SixCycleOrb", "ESROrbUpgradeTicketCount", 200);
         clamp_nrbf_key("GameData", "ESRIdentifyTicketCount", 200);
         clamp_nrbf_key("exchangeablePieces", "HP_HeroCommonPiece", 500);
         clamp_nrbf_key("exchangeablePieces", "SkinPiecesCount", 500);
@@ -1445,7 +1573,7 @@ impl OwlSession {
             }
         }
 
-        // Clamp hero levels to real v3.8.0 cap (1..=15) & difficulty to 14
+        // Clamp hero levels to real v3.9.0 cap (1..=15) & difficulty to 14
         for &(body, _, _, _) in PLAYABLE_HEROES {
             let k = format!("{body}level");
             if let Some(lv) = self.get_encrypted_plain(&k).and_then(|s| s.parse::<i32>().ok()) {
@@ -1576,6 +1704,47 @@ impl OwlSession {
             })
             .collect();
 
+        // NPC skin equips (5 NPCs x 28 skins, including 3 hidden Ken skins)
+        let npc_unlock_dict = self.read_nrbf_dict("NPCSkin").ok();
+        let npc_equip_dict = self.read_nrbf_dict("EXNpcSkinEquip").ok();
+        let npc_equips: Vec<NpcEquipStatus> = NPC_ROSTER
+            .iter()
+            .map(|&(npc_key, label_vi, label_en)| {
+                let default_skin = format!("npc_{npc_key}");
+                let equipped_skin = npc_equip_dict
+                    .as_ref()
+                    .and_then(|d| d.get(npc_key))
+                    .map(|s| s.to_string())
+                    .unwrap_or(default_skin);
+                let skins: Vec<NpcSkinOptionStatus> = NPC_SKINS_META
+                    .iter()
+                    .filter(|(_, nk, _, _, _)| *nk == npc_key)
+                    .map(|&(sid, _, svi, sen, is_hidden)| {
+                        let unlocked = sid == format!("npc_{npc_key}")
+                            || npc_unlock_dict
+                                .as_ref()
+                                .and_then(|d| d.get_i32(sid))
+                                .unwrap_or(0)
+                                > 0;
+                        NpcSkinOptionStatus {
+                            skin_id: sid.to_string(),
+                            label_vi: svi.to_string(),
+                            label_en: sen.to_string(),
+                            is_hidden,
+                            unlocked,
+                        }
+                    })
+                    .collect();
+                NpcEquipStatus {
+                    npc_key: npc_key.to_string(),
+                    label_vi: label_vi.to_string(),
+                    label_en: label_en.to_string(),
+                    equipped_skin,
+                    skins,
+                }
+            })
+            .collect();
+
         // Heroes
         let equip_skin_dict = self.read_nrbf_dict("EXHeroSkinEquip").ok();
         let heroes: Vec<HeroStatus> = PLAYABLE_HEROES
@@ -1653,6 +1822,7 @@ impl OwlSession {
             currencies,
             asura_stats,
             menu_skins,
+            npc_equips,
             heroes,
             containers,
             flags,
@@ -1684,6 +1854,8 @@ impl OwlSession {
         let travel_d = self.read_nrbf_dict("Travel").ok();
         let bp_d = self.read_nrbf_dict("battlePass").ok();
         let ex_d = self.read_nrbf_dict("exchangeablePieces").ok();
+        let orb_data_d = self.read_nrbf_dict("SixCycleOrbData").ok();
+        let esr_balls_d = self.read_nrbf_dict("ExclusiveSixRealmBallSave").ok();
         let orb_d = self.read_nrbf_dict("SixCycleOrb").ok();
         let gd_d = self.read_nrbf_dict("GameData").ok();
         let cfg_d = self.read_nrbf_dict("Config").ok();
@@ -1854,6 +2026,16 @@ impl OwlSession {
                 .as_ref()
                 .and_then(|d| d.get_i32("ESRIdentifyTicketCount"))
                 .unwrap_or(0),
+            esr_upgrade_tickets: orb_d
+                .as_ref()
+                .and_then(|d| d.get_i32("ESROrbUpgradeTicketCount"))
+                .unwrap_or(0),
+            six_cycle_orbs_count: orb_data_d.as_ref().map(|d| d.entries.len()).unwrap_or(0),
+            six_cycle_orbs_max: MAX_SIX_CYCLE_ORBS,
+            esr_balls_count: esr_balls_d.as_ref().map(|d| d.entries.len()).unwrap_or(0),
+            esr_balls_target: PLAYABLE_HEROES.len() * TARGET_ESR_BALLS_PER_HERO,
+            hidden_npc_skins_unlocked: count_positive(npc_skin_d.as_ref(), HIDDEN_NPC_SKINS),
+            hidden_npc_skins_total: HIDDEN_NPC_SKINS.len(),
             pet_food_count: pet_d
                 .as_ref()
                 .and_then(|d| d.get_i32("PP_FoodCount"))

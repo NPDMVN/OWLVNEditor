@@ -361,6 +361,32 @@ fun HomeScreen(
                                 Modifier.weight(1f),
                             )
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val ov = dash.unlockOverview
+                            StatBox(
+                                tr("Lục Đạo", "6-Orbs"),
+                                "${ov.sixCycleOrbsCount}/${ov.sixCycleOrbsMax}",
+                                Modifier.weight(1f),
+                            )
+                            StatBox(
+                                tr("Đạo Hồn", "Realmsouls"),
+                                "${ov.esrBallsCount}",
+                                Modifier.weight(1f),
+                            )
+                            StatBox(
+                                tr("Skin Tướng", "Hero Skins"),
+                                "${ov.heroSkinsUnlocked}/${ov.heroSkinsTotal}",
+                                Modifier.weight(1f),
+                            )
+                            StatBox(
+                                tr("NPC Ẩn", "Hidden NPC"),
+                                "${ov.hiddenNpcSkinsUnlocked}/${ov.hiddenNpcSkinsTotal}",
+                                Modifier.weight(1f),
+                            )
+                        }
 
                         // Quick Currency Snapshot
                         val topCurrencies = dash.currencies.take(3)

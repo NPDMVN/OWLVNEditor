@@ -53,6 +53,24 @@ data class MenuSkinStatus(
 )
 
 @Serializable
+data class NpcSkinOptionStatus(
+    @SerialName("skin_id") val skinId: String,
+    @SerialName("label_vi") val labelVi: String,
+    @SerialName("label_en") val labelEn: String,
+    @SerialName("is_hidden") val isHidden: Boolean = false,
+    val unlocked: Boolean = false,
+)
+
+@Serializable
+data class NpcEquipStatus(
+    @SerialName("npc_key") val npcKey: String,
+    @SerialName("label_vi") val labelVi: String,
+    @SerialName("label_en") val labelEn: String,
+    @SerialName("equipped_skin") val equippedSkin: String = "",
+    val skins: List<NpcSkinOptionStatus> = emptyList(),
+)
+
+@Serializable
 data class HeroStatus(
     @SerialName("body_name") val bodyName: String,
     @SerialName("body_id") val bodyId: Int,
@@ -82,13 +100,13 @@ data class ContainerSummary(
 @Serializable
 data class UnlockOverview(
     @SerialName("hero_skins_unlocked") val heroSkinsUnlocked: Int = 0,
-    @SerialName("hero_skins_total") val heroSkinsTotal: Int = 112,
+    @SerialName("hero_skins_total") val heroSkinsTotal: Int = 120,
     @SerialName("hero_skin_powers_unlocked") val heroSkinPowersUnlocked: Int = 0,
-    @SerialName("hero_skin_powers_total") val heroSkinPowersTotal: Int = 23,
+    @SerialName("hero_skin_powers_total") val heroSkinPowersTotal: Int = 24,
     @SerialName("npc_skins_unlocked") val npcSkinsUnlocked: Int = 0,
     @SerialName("npc_skins_total") val npcSkinsTotal: Int = 28,
     @SerialName("pets_unlocked") val petsUnlocked: Int = 0,
-    @SerialName("pets_total") val petsTotal: Int = 32,
+    @SerialName("pets_total") val petsTotal: Int = 35,
     @SerialName("naga_powers_maxed") val nagaPowersMaxed: Int = 0,
     @SerialName("naga_powers_total") val nagaPowersTotal: Int = 40,
     @SerialName("six_cycle_powers_unlocked") val sixCyclePowersUnlocked: Int = 0,
@@ -118,6 +136,13 @@ data class UnlockOverview(
     @SerialName("skin_common_pieces") val skinCommonPieces: Int = 0,
     @SerialName("orb_refine_tickets") val orbRefineTickets: Int = 0,
     @SerialName("esr_identify_tickets") val esrIdentifyTickets: Int = 0,
+    @SerialName("esr_upgrade_tickets") val esrUpgradeTickets: Int = 0,
+    @SerialName("six_cycle_orbs_count") val sixCycleOrbsCount: Int = 0,
+    @SerialName("six_cycle_orbs_max") val sixCycleOrbsMax: Int = 320,
+    @SerialName("esr_balls_count") val esrBallsCount: Int = 0,
+    @SerialName("esr_balls_target") val esrBallsTarget: Int = 184,
+    @SerialName("hidden_npc_skins_unlocked") val hiddenNpcSkinsUnlocked: Int = 0,
+    @SerialName("hidden_npc_skins_total") val hiddenNpcSkinsTotal: Int = 3,
     @SerialName("pet_food_count") val petFoodCount: Int = 0,
     @SerialName("pet_toy_count") val petToyCount: Int = 0,
     @SerialName("moye_token_count") val moyeTokenCount: Int = 0,
@@ -128,7 +153,7 @@ data class UnlockOverview(
     @SerialName("level_portal_unlocked") val levelPortalUnlocked: Boolean = false,
     @SerialName("achievements_completed") val achievementsCompleted: Int = 0,
     @SerialName("achievements_claimed") val achievementsClaimed: Int = 0,
-    @SerialName("achievements_total") val achievementsTotal: Int = 236,
+    @SerialName("achievements_total") val achievementsTotal: Int = 238,
 )
 
 @Serializable
@@ -143,6 +168,7 @@ data class DashboardSummary(
     val currencies: List<CurrencyStatus> = emptyList(),
     @SerialName("asura_stats") val asuraStats: List<AsuraStatStatus> = emptyList(),
     @SerialName("menu_skins") val menuSkins: List<MenuSkinStatus> = emptyList(),
+    @SerialName("npc_equips") val npcEquips: List<NpcEquipStatus> = emptyList(),
     val heroes: List<HeroStatus> = emptyList(),
     val containers: List<ContainerSummary> = emptyList(),
     val flags: Map<String, String> = emptyMap(),
@@ -362,7 +388,7 @@ data class QuickPresetDef(
 
 @Serializable
 data class OwlPresetsFile(
-    val version: String = "3.8.0",
+    val version: String = "3.9.0",
     val heroSkinsAll: List<String> = emptyList(),
     val itemsAll: List<String> = emptyList(),
     val quickPresets: List<QuickPresetDef> = emptyList(),
@@ -377,7 +403,7 @@ data class BilingualLabel(
 
 @Serializable
 data class OwlCatalog(
-    val version: String = "3.8.0",
+    val version: String = "3.9.0",
     val currencies: Map<String, BilingualLabel> = emptyMap(),
     val containers: Map<String, BilingualLabel> = emptyMap(),
 )

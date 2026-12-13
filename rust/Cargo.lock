@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "owledit-cli"
-version = "1.2.0"
+version = "1.4.0"
 dependencies = [
  "owledit-core",
  "serde_json",
@@ -337,7 +337,7 @@ dependencies = [
 
 [[package]]
 name = "owledit-core"
-version = "1.2.0"
+version = "1.4.0"
 dependencies = [
  "aes",
  "base64",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "owledit-ffi"
-version = "1.2.0"
+version = "1.4.0"
 dependencies = [
  "jni",
  "owledit-core",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "owledit-helper"
-version = "1.2.0"
+version = "1.4.0"
 dependencies = [
  "hex",
  "libc",

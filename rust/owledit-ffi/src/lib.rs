@@ -445,6 +445,51 @@ pub extern "system" fn Java_com_owledit_core_nativebridge_RustCoreJni_nativeSetR
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_owledit_core_nativebridge_RustCoreJni_nativeSetNpcSkinEquip(
+    mut env: JNIEnv<'_>,
+    _cls: JClass<'_>,
+    session_id: jlong,
+    npc_key: JString<'_>,
+    skin_id: JString<'_>,
+) -> jstring {
+    guarded(&mut env, |env| {
+        let nk = jstr(env, &npc_key)?;
+        let sid = jstr(env, &skin_id)?;
+        let mut map = registry()
+            .lock()
+            .map_err(|_| "Session lock poisoned".to_string())?;
+        let session = map
+            .get_mut(&session_id)
+            .ok_or_else(|| format!("Session {session_id} not found"))?;
+        session
+            .set_npc_skin_equip(&nk, &sid)
+            .map_err(|e| e.to_string())?;
+        Ok(ok_json(session.modified_count()))
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_owledit_core_nativebridge_RustCoreJni_nativeSetCurrentMenuSkin(
+    mut env: JNIEnv<'_>,
+    _cls: JClass<'_>,
+    session_id: jlong,
+    skin_id: jint,
+) -> jstring {
+    guarded(&mut env, |_| {
+        let mut map = registry()
+            .lock()
+            .map_err(|_| "Session lock poisoned".to_string())?;
+        let session = map
+            .get_mut(&session_id)
+            .ok_or_else(|| format!("Session {session_id} not found"))?;
+        session
+            .set_current_menu_skin(skin_id)
+            .map_err(|e| e.to_string())?;
+        Ok(ok_json(session.modified_count()))
+    })
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_owledit_core_nativebridge_RustCoreJni_nativeApplyPreset(
     mut env: JNIEnv<'_>,
     _cls: JClass<'_>,

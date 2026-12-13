@@ -706,8 +706,8 @@ fun AboutAndNotesCard(
                     "• Prefer the 'Full Safe Bundle' preset or 'Normalize To Safe Caps' to stay within natural game caps for smooth Cloud Save syncing.",
                 ),
                 tr(
-                    "• Với 236+ Thành tựu: chọn 'Mở Hết (Tự nhận)' để vào game tự bấm 'Nhận Tất Cả' lấy thưởng và điểm thành tích tự nhiên.",
-                    "• For 236+ Achievements: choose 'Unlock (Claimable)' so you can tap 'Claim All' in-game to collect rewards & points naturally.",
+                    "• Với 238+ Thành tựu: chọn 'Mở Hết (Tự nhận)' để vào game tự bấm 'Nhận Tất Cả' lấy thưởng và điểm thành tích tự nhiên.",
+                    "• For 238+ Achievements: choose 'Unlock (Claimable)' so you can tap 'Claim All' in-game to collect rewards & points naturally.",
                 ),
                 tr(
                     "• App tự động dừng game (Force-Stop), tạo ảnh chụp Auto-Rollback và kiểm chứng SHA-256 trước mỗi lần ghi save.",

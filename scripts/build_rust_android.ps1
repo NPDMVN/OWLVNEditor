@@ -6,8 +6,48 @@ $jniOut = Join-Path $root "android\app\src\main\jniLibs"
 $binOut = Join-Path $root "android\app\src\main\assets\bin"
 New-Item -ItemType Directory -Force -Path $jniOut, $binOut | Out-Null
 
-# Pick stable-gnu toolchain (has all 4 Android targets and self-contained Windows host linker for proc-macros)
-$toolchain = "+stable-x86_64-pc-windows-gnu"
+# Pick stable-gnullvm toolchain by default (supports all 4 Android targets and llvm-mingw host proc-macros)
+$toolchain = if ($env:RUST_ANDROID_TOOLCHAIN) { $env:RUST_ANDROID_TOOLCHAIN } else { "+stable-x86_64-pc-windows-gnullvm" }
+
+# Resolve Android NDK dynamically without hardcoding local user paths
+$ndkHome = $env:ANDROID_NDK_HOME
+if (-not $ndkHome -or -not (Test-Path $ndkHome)) {
+    $sdkRoot = if ($env:ANDROID_HOME) {
+        $env:ANDROID_HOME
+    } elseif ($env:ANDROID_SDK_ROOT) {
+        $env:ANDROID_SDK_ROOT
+    } else {
+        Join-Path $env:LOCALAPPDATA "Android\Sdk"
+    }
+    $ndkParent = Join-Path $sdkRoot "ndk"
+    if (Test-Path $ndkParent) {
+        $preferredNdk = Join-Path $ndkParent "26.3.11579264"
+        if (Test-Path $preferredNdk) {
+            $ndkHome = $preferredNdk
+        } else {
+            $latestNdk = Get-ChildItem $ndkParent -Directory | Sort-Object Name -Descending | Select-Object -First 1
+            if ($latestNdk) { $ndkHome = $latestNdk.FullName }
+        }
+    }
+}
+if (-not $ndkHome -or -not (Test-Path $ndkHome)) {
+    throw "Android NDK not found. Set ANDROID_NDK_HOME or ANDROID_HOME."
+}
+
+$ndkBin = Join-Path $ndkHome "toolchains\llvm\prebuilt\windows-x86_64\bin"
+$llvmAr = Join-Path $ndkBin "llvm-ar.exe"
+if (-not (Test-Path $llvmAr)) {
+    throw "Android NDK llvm-ar not found at $llvmAr"
+}
+
+$env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $ndkBin "aarch64-linux-android24-clang.cmd"
+$env:CARGO_TARGET_AARCH64_LINUX_ANDROID_AR = $llvmAr
+$env:CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER = Join-Path $ndkBin "armv7a-linux-androideabi24-clang.cmd"
+$env:CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_AR = $llvmAr
+$env:CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER = Join-Path $ndkBin "x86_64-linux-android24-clang.cmd"
+$env:CARGO_TARGET_X86_64_LINUX_ANDROID_AR = $llvmAr
+$env:CARGO_TARGET_I686_LINUX_ANDROID_LINKER = Join-Path $ndkBin "i686-linux-android24-clang.cmd"
+$env:CARGO_TARGET_I686_LINUX_ANDROID_AR = $llvmAr
 
 $targets = @(
     @{ Triple = "aarch64-linux-android";   Abi = "arm64-v8a";   Helper = "owledit-helper-aarch64" },

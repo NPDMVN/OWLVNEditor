@@ -281,6 +281,8 @@ private fun OwlEditorRootScaffold(viewModel: MainViewModel) {
                                 onUpdateHero = viewModel::updateHero,
                                 onSetAsuraStat = viewModel::setAsuraStat,
                                 onSetMenuSkin = viewModel::setMenuSkinUnlocked,
+                                onSetCurrentMenuSkin = viewModel::setCurrentMenuSkin,
+                                onSetNpcSkinEquip = viewModel::setNpcSkinEquip,
                                 onInspectContainer = viewModel::inspectKey,
                                 onSetQuickResource = viewModel::setQuickResourceValue,
                                 onSetDifficultyUnlocked = viewModel::setDifficultyUnlocked,

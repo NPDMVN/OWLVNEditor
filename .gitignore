@@ -27,9 +27,13 @@ rust/target/
 # Compiled outputs, videos, backups & reference game dumps (never commit!)
 output/
 tools/
+Video/
+video/
 com.chillyroom.zhmr.gp/
 com.chillyroom.zhmr.gp_il2cpp_dump/
 *.apk
+*.apks
+*.xapk
 *.aab
 *.owldb
 *.skdb
